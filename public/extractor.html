@@ -1,0 +1,1547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>SiteForge Local — Website Code Extractor (Offline HTML App)</title>
+<meta name="description" content="A single-file website code extractor that runs entirely on your device using IndexedDB as its local database. Extract HTML, CSS, JS, videos, fonts and images into a ZIP saved to your own disk." />
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root {
+    --bg:#070b14; --panel:#0b111e; --panel2:#060a13; --line:#1e293b;
+    --txt:#e2e8f0; --dim:#94a3b8; --dim2:#64748b;
+    --cyan:#22d3ee; --emerald:#34d399; --amber:#fbbf24; --rose:#fb7185; --indigo:#818cf8;
+  }
+  html, body { margin:0; padding:0; }
+  body {
+    background: var(--bg); color: var(--txt);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%; line-height: 1.5;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  a { color: var(--cyan); }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 14px 12px 60px; }
+  @media (min-width: 640px) { .wrap { padding: 22px 20px 70px; } }
+
+  header.top {
+    display:flex; flex-wrap:wrap; align-items:center; gap:12px;
+    border-bottom:1px solid var(--line); padding-bottom:14px; margin-bottom:16px;
+  }
+  .logo {
+    width:44px; height:44px; border-radius:14px; flex:0 0 auto;
+    display:grid; place-items:center; font-size:22px;
+    background:linear-gradient(140deg, rgba(34,211,238,.22), rgba(129,140,248,.22));
+    border:1px solid rgba(34,211,238,.35);
+  }
+  h1 { font-size:19px; margin:0; font-weight:800; letter-spacing:-.2px; }
+  @media (min-width:640px){ h1 { font-size:22px; } }
+  .sub { font-size:12.5px; color:var(--dim); margin:2px 0 0; }
+  .pill {
+    display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:700;
+    padding:4px 9px; border-radius:999px; border:1px solid; white-space:nowrap;
+  }
+  .pill.server { color:#6ee7b7; border-color:rgba(52,211,153,.4); background:rgba(52,211,153,.12); }
+  .pill.local  { color:#c4b5fd; border-color:rgba(129,140,248,.4); background:rgba(129,140,248,.12); }
+
+  .card {
+    background:var(--panel); border:1px solid rgba(30,41,59,.9); border-radius:16px;
+    padding:14px; margin-bottom:14px;
+  }
+  @media (min-width:640px){ .card { padding:18px; } }
+
+  .modebar { display:flex; gap:6px; background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:4px; margin-bottom:12px; flex-wrap:wrap; }
+  .modebar button {
+    flex:1 1 130px; border:0; background:transparent; color:var(--dim);
+    padding:9px 10px; border-radius:9px; font-size:12.5px; font-weight:700; cursor:pointer;
+    min-height:40px;
+  }
+  .modebar button.on { background:rgba(34,211,238,.15); color:#a5f3fc; box-shadow: inset 0 0 0 1px rgba(34,211,238,.4); }
+
+  label.lbl { display:block; font-size:12px; font-weight:700; color:#cbd5e1; margin:0 0 6px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  .row > * { min-width:0; }
+  input[type=text], textarea, select {
+    width:100%; background:#050811; border:1px solid #334155; color:#f1f5f9;
+    border-radius:11px; padding:11px 12px; font-size:13.5px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  textarea { font-family:inherit; resize:vertical; }
+  input:focus, textarea:focus, select:focus { outline:none; border-color:var(--cyan); }
+  select { font-family:inherit; font-size:12.5px; padding:10px; }
+
+  .btn {
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    border:1px solid #334155; background:#0f172a; color:#e2e8f0;
+    padding:11px 15px; border-radius:11px; font-size:13px; font-weight:700;
+    cursor:pointer; min-height:44px; text-decoration:none; font-family:inherit;
+  }
+  .btn:hover { background:#1e293b; }
+  .btn:disabled { opacity:.5; cursor:not-allowed; }
+  .btn-primary {
+    background:linear-gradient(90deg,#22d3ee,#34d399); color:#04121a; border:0;
+    font-weight:900; flex:1 1 auto;
+  }
+  .btn-primary:hover { filter:brightness(1.09); background:linear-gradient(90deg,#22d3ee,#34d399); }
+  .btn-danger { color:#fecdd3; border-color:rgba(251,113,133,.4); background:rgba(251,113,133,.12); }
+  .btn-green { color:#052e1c; background:linear-gradient(90deg,#34d399,#67e8f9); border:0; font-weight:900; }
+  .btn-sm { padding:8px 11px; font-size:11.5px; min-height:36px; border-radius:9px; }
+
+  .opts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:12px; }
+  @media (min-width:760px){ .opts { grid-template-columns:repeat(5,minmax(0,1fr)); } }
+  .opt {
+    display:flex; gap:8px; align-items:flex-start; border:1px solid var(--line);
+    border-radius:11px; padding:9px; background:var(--panel2); cursor:pointer;
+  }
+  .opt.on { border-color:rgba(34,211,238,.45); background:rgba(34,211,238,.06); }
+  .opt input { margin:2px 0 0; width:16px; height:16px; accent-color:#22d3ee; flex:0 0 auto; }
+  .opt b { font-size:11.5px; display:block; }
+  .opt i { font-size:10px; color:var(--dim2); font-style:normal; }
+
+  .grid3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; margin-top:12px; }
+  .field { background:var(--panel2); border:1px solid var(--line); border-radius:11px; padding:9px 10px; }
+  .field span { font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim2); display:block; }
+  .field b { font-family:ui-monospace,monospace; font-size:15px; }
+
+  .bar { height:10px; background:#0f172a; border-radius:999px; overflow:hidden; border:1px solid var(--line); margin-top:10px; }
+  .bar > i { display:block; height:100%; width:3%; background:linear-gradient(90deg,#22d3ee,#34d399,#22d3ee); transition:width .25s; }
+  .stages { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:10px; }
+  @media (min-width:700px){ .stages { grid-template-columns:repeat(8,1fr); } }
+  .stage {
+    font-size:10px; font-weight:800; text-align:center; padding:6px 3px; border-radius:8px;
+    border:1px solid var(--line); background:var(--panel2); color:var(--dim2);
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .stage.done { color:#6ee7b7; border-color:rgba(52,211,153,.35); background:rgba(52,211,153,.1); }
+  .stage.act  { color:#a5f3fc; border-color:rgba(34,211,238,.55); background:rgba(34,211,238,.14); }
+
+  .log {
+    background:#04070e; border:1px solid var(--line); border-radius:14px;
+    height:250px; overflow-y:auto; padding:9px; font-family:ui-monospace,monospace;
+    font-size:11.5px; -webkit-overflow-scrolling:touch;
+  }
+  .lg { padding:2px 3px; border-radius:5px; word-break:break-word; }
+  .lg:hover { background:#0d1425; }
+  .lg .t { color:var(--dim2); margin-right:6px; }
+  .lg.step { color:#a5f3fc; font-weight:700; }
+  .lg.ok { color:#6ee7b7; }
+  .lg.warn { color:#fcd34d; }
+  .lg.err { color:#fda4af; font-weight:700; }
+  .lg.info { color:var(--dim); }
+  .lg .d { color:var(--dim2); display:block; padding-left:12px; }
+
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .tabs button {
+    border:1px solid var(--line); background:var(--panel); color:var(--dim);
+    padding:10px 13px; border-radius:11px; font-size:12.5px; font-weight:700;
+    cursor:pointer; min-height:42px; font-family:inherit;
+  }
+  .tabs button.on { color:#a5f3fc; border-color:rgba(34,211,238,.5); background:rgba(34,211,238,.12); }
+
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th { text-align:left; font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim2); padding:7px 8px; border-bottom:1px solid var(--line); }
+  td { padding:7px 8px; border-bottom:1px solid rgba(30,41,59,.6); vertical-align:top; word-break:break-all; }
+  tr.click:hover { background:#0d1425; cursor:pointer; }
+  tr.sel { background:rgba(34,211,238,.09); }
+
+  .badge { font-size:9.5px; font-weight:800; padding:2px 6px; border-radius:5px; border:1px solid; text-transform:uppercase; white-space:nowrap; }
+  .b-dl { color:#6ee7b7; border-color:rgba(52,211,153,.35); background:rgba(52,211,153,.1); }
+  .b-gen{ color:#c4b5fd; border-color:rgba(129,140,248,.35); background:rgba(129,140,248,.1); }
+  .b-sk { color:#fcd34d; border-color:rgba(251,191,36,.35); background:rgba(251,191,36,.1); }
+  .b-fa { color:#fda4af; border-color:rgba(251,113,133,.35); background:rgba(251,113,133,.1); }
+
+  .note { border-radius:12px; padding:11px 13px; font-size:12.5px; border:1px solid; margin-top:10px; }
+  .n-info { border-color:rgba(34,211,238,.35); background:rgba(34,211,238,.08); color:#a5f3fc; }
+  .n-ok   { border-color:rgba(52,211,153,.4); background:rgba(52,211,153,.1); color:#6ee7b7; }
+  .n-warn { border-color:rgba(251,191,36,.4); background:rgba(251,191,36,.09); color:#fcd34d; }
+  .n-err  { border-color:rgba(251,113,133,.4); background:rgba(251,113,133,.09); color:#fda4af; }
+  .note b { display:block; margin-bottom:3px; }
+  ol.steps { margin:6px 0 0; padding-left:20px; }
+  ol.steps li { margin-bottom:5px; font-size:12px; }
+
+  pre.code {
+    background:#04070e; border:1px solid var(--line); border-radius:11px; padding:11px;
+    font-size:11.5px; overflow:auto; max-height:220px; margin:0;
+    font-family:ui-monospace,monospace; color:#cbd5e1; white-space:pre-wrap; word-break:break-all;
+  }
+  .hide { display:none !important; }
+  .muted { color:var(--dim2); font-size:11.5px; }
+  .center { text-align:center; }
+  .sticky {
+    position:sticky; top:0; z-index:20; background:rgba(7,11,20,.94);
+    backdrop-filter:blur(10px); border-bottom:1px solid var(--line); margin:-14px -12px 14px; padding:10px 12px;
+  }
+  @media (min-width:640px){ .sticky { margin:-22px -20px 16px; padding:12px 20px; } }
+</style>
+</head>
+<body>
+<div class="sticky" id="stickyBar" style="display:none">
+  <div class="row" style="align-items:center;justify-content:space-between;gap:10px">
+    <b id="stickyName" style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b>
+    <button class="btn btn-green btn-sm" id="stickySave">SAVE ZIP</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <header class="top">
+    <div class="logo">⛏️</div>
+    <div style="flex:1;min-width:180px">
+      <h1>SiteForge Local</h1>
+      <p class="sub">Single-file website extractor. Runs 100% on your device — your phone/computer storage is the database.</p>
+    </div>
+    <span class="pill local" id="modePill">CHECKING…</span>
+  </header>
+
+  <div class="card">
+    <div class="modebar">
+      <button id="tabExtract" class="on">⚡ Extract</button>
+      <button id="tabLibrary">💾 Library</button>
+      <button id="tabFiles">📁 Files</button>
+      <button id="tabSave">📱 Save This App</button>
+    </div>
+
+    <!-- ============ EXTRACT TAB ============ -->
+    <div id="paneExtract">
+      <div class="modebar" style="margin-bottom:10px">
+        <button id="modeUrl" class="on">🌐 Live URL</button>
+        <button id="modePaste">📋 Paste HTML</button>
+      </div>
+
+      <div id="urlBox">
+        <label class="lbl">Website URL to extract</label>
+        <div class="row">
+          <input type="text" id="url" value="https://fightkaro.com/" placeholder="https://example.com/" style="flex:1 1 240px" />
+        </div>
+        <p class="muted" style="margin:7px 0 0">
+          Browser engines block cross-origin reads, so this app automatically retries through public CORS relays when a direct fetch is refused.
+        </p>
+      </div>
+
+      <div id="pasteBox" class="hide">
+        <div class="row">
+          <div style="flex:1 1 200px">
+            <label class="lbl">Base URL (used to resolve asset links)</label>
+            <input type="text" id="baseUrl" value="https://fightkaro.com/" placeholder="https://example.com/" />
+          </div>
+        </div>
+        <label class="lbl" style="margin-top:10px">Paste the page source HTML</label>
+        <textarea id="html" rows="6" placeholder="&lt;!doctype html&gt;&lt;html&gt;… paste saved page source here …"></textarea>
+      </div>
+
+      <div class="opts" id="optGrid"></div>
+
+      <div class="grid3">
+        <div class="field">
+          <span>Max pages</span>
+          <select id="maxPages">
+            <option>5</option><option>10</option><option selected>25</option>
+            <option>50</option><option>100</option><option>250</option><option>500</option><option>1000</option>
+          </select>
+        </div>
+        <div class="field">
+          <span>Per-file cap</span>
+          <select id="maxFile">
+            <option value="10">10 MB</option><option value="25">25 MB</option>
+            <option value="50" selected>50 MB</option><option value="100">100 MB</option>
+            <option value="200">200 MB</option>
+          </select>
+        </div>
+        <div class="field">
+          <span>Total cap</span>
+          <select id="maxTotal">
+            <option value="100">100 MB</option><option value="300" selected>300 MB</option>
+            <option value="600">600 MB</option><option value="1200">1.2 GB</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:14px">
+        <button class="btn btn-primary" id="go">EXTRACT &amp; BUILD ZIP</button>
+        <button class="btn btn-danger hide" id="stop">STOP</button>
+      </div>
+
+      <div id="progBox" class="hide">
+        <div class="bar"><i id="bar"></i></div>
+        <div class="row" style="justify-content:space-between;margin-top:7px">
+          <span class="muted" id="action">Starting…</span>
+          <b style="font-family:ui-monospace,monospace;color:var(--cyan)" id="pct">0%</b>
+        </div>
+        <div class="stages" id="stages"></div>
+        <div class="grid3" id="stats"></div>
+      </div>
+
+      <div id="msg"></div>
+
+      <div id="resultBox" class="hide" style="margin-top:14px">
+        <div class="note n-ok">
+          <b id="resTitle">ZIP built</b>
+          <span id="resDetail"></span>
+        </div>
+        <div class="row" style="margin-top:11px">
+          <button class="btn btn-green" id="saveZip" style="flex:1 1 220px">💾 SAVE ZIP TO MY DEVICE</button>
+          <button class="btn" id="openFiles">📁 Browse files</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ LIBRARY TAB ============ -->
+    <div id="paneLibrary" class="hide">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+        <b style="font-size:13px">Saved extractions (IndexedDB on this device)</b>
+        <button class="btn btn-sm" id="refreshLib">Refresh</button>
+      </div>
+      <div id="libList"></div>
+      <div id="libDetail" class="hide" style="margin-top:12px">
+        <div class="note n-info">
+          <b id="libName"></b>
+          <span id="libMeta"></span>
+        </div>
+        <div class="row" style="margin-top:11px">
+          <button class="btn btn-green" id="libSave" style="flex:1 1 200px">💾 SAVE ZIP AGAIN</button>
+          <button class="btn btn-danger btn-sm" id="libDelete">Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ FILES TAB ============ -->
+    <div id="paneFiles" class="hide">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px">
+        <b style="font-size:13px" id="filesTitle">Extracted files</b>
+        <input type="text" id="filter" placeholder="filter…" style="flex:1 1 150px;max-width:240px" />
+      </div>
+      <div style="overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:12px">
+        <table><thead><tr><th>Path in ZIP</th><th>Type</th><th>Size</th><th>Status</th></tr></thead>
+        <tbody id="filesBody"></tbody></table>
+      </div>
+      <div id="preview" class="hide" style="margin-top:12px">
+        <div class="row" style="justify-content:space-between;align-items:center;gap:8px">
+          <b style="font-size:12px;font-family:ui-monospace,monospace;color:#a5f3fc" id="pvName"></b>
+          <button class="btn btn-sm" id="pvCopy">Copy</button>
+        </div>
+        <pre class="code" id="pvBody" style="margin-top:8px"></pre>
+      </div>
+    </div>
+
+    <!-- ============ SAVE APP TAB ============ -->
+    <div id="paneSave" class="hide">
+      <div class="note n-info">
+        <b>Keep this app forever</b>
+        Save this page as an <code>.html</code> file and it will work offline on any phone or computer — no install, no server, no internet needed to run it.
+      </div>
+
+      <div class="row" style="margin-top:12px">
+        <button class="btn btn-green" id="saveAppBtn" style="flex:1 1 220px">📥 DOWNLOAD THIS APP (.html)</button>
+        <button class="btn" id="copyAppBtn">📋 Copy source code</button>
+      </div>
+
+      <div class="note n-warn" style="margin-top:12px">
+        <b>If the button is blocked (embedded preview)</b>
+        <ol class="steps">
+          <li><b>Phone:</b> tap <code>⋯</code> / <code>⋮</code> menu → <b>Download page</b> or <b>Add to Home Screen</b>.</li>
+          <li><b>Computer:</b> press <b>Ctrl/Cmd + S</b> → choose <b>Webpage, Complete</b> or <b>HTML only</b> → Save.</li>
+          <li>Or tap <b>Copy source code</b>, paste into Notepad/TextEdit, and save it as <code>siteforge.html</code>.</li>
+          <li>Double-tap/open that file — it runs straight from your device storage.</li>
+        </ol>
+      </div>
+
+      <div id="copyBox" class="hide" style="margin-top:12px">
+        <div class="row" style="justify-content:space-between;align-items:center;gap:8px">
+          <b style="font-size:12px">Full source — select all, copy, save as siteforge.html</b>
+          <button class="btn btn-sm btn-green" id="copyAppBtn2">Copy all</button>
+        </div>
+        <textarea id="appSource" rows="10" readonly style="margin-top:8px;font-size:10.5px"></textarea>
+      </div>
+
+      <div class="note n-info" style="margin-top:12px">
+        <b>Where the data lives</b>
+        Everything you extract is written to <b>IndexedDB</b> under the database name
+        <code>SiteForgeLocalDB</code>, inside your browser's own storage on this device. Nothing is uploaded anywhere.
+        Clearing browser data removes it, so export important ZIPs.
+      </div>
+    </div>
+
+    <!-- ============ LOG ============ -->
+    <div style="margin-top:14px">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:7px">
+        <b style="font-size:12px">Activity log</b>
+        <div class="row" style="gap:6px">
+          <button class="btn btn-sm" id="logCopy">Copy</button>
+          <button class="btn btn-sm" id="logClear">Clear</button>
+        </div>
+      </div>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =========================================================================
+   SiteForge Local — single-file website extractor
+   Storage: IndexedDB (the user's device acts as the database)
+   ZIP: built in pure JS (no libraries, works offline)
+   ========================================================================= */
+
+/* ------------------------- tiny helpers ------------------------- */
+const $ = (id) => document.getElementById(id);
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+function fmtBytes(n) {
+  if (!n || n <= 0) return "0 B";
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
+  if (n < 1073741824) return (n / 1048576).toFixed(2) + " MB";
+  return (n / 1073741824).toFixed(2) + " GB";
+}
+function clock() {
+  const d = new Date();
+  const p = (v, l) => String(v).padStart(l || 2, "0");
+  return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+/* ------------------------- log ------------------------- */
+const logEl = $("log");
+const LOG_LINES = [];
+function log(level, msg, detail) {
+  const line = { t: clock(), level, msg: String(msg), detail: detail ? String(detail) : null };
+  LOG_LINES.push(line);
+  if (LOG_LINES.length > 1200) LOG_LINES.shift();
+  const div = document.createElement("div");
+  div.className = "lg " + level;
+  div.innerHTML = '<span class="t">' + line.t + '</span>' + esc(line.msg) +
+    (line.detail ? '<span class="d">↳ ' + esc(line.detail) + "</span>" : "");
+  logEl.appendChild(div);
+  while (logEl.childNodes.length > 1200) logEl.removeChild(logEl.firstChild);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+$("logClear").onclick = () => { logEl.innerHTML = ""; LOG_LINES.length = 0; };
+$("logCopy").onclick = async () => {
+  const txt = LOG_LINES.map((l) => "[" + l.t + "] " + l.level.toUpperCase() + " " + l.msg + (l.detail ? "\n    ↳ " + l.detail : "")).join("\n");
+  await copyText(txt);
+};
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); toast("Copied to clipboard.", "ok"); }
+  catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); toast("Copied to clipboard.", "ok"); }
+    catch (_) { toast("Select the text manually and copy it.", "warn"); }
+    ta.remove();
+  }
+}
+function toast(text, kind) {
+  const map = { ok: "n-ok", warn: "n-warn", err: "n-err", info: "n-info" };
+  $("msg").innerHTML = '<div class="note ' + (map[kind] || "n-info") + '">' + esc(text) + "</div>";
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { $("msg").innerHTML = ""; }, kind === "err" ? 14000 : 7000);
+}
+
+/* ------------------------- CRC32 + ZIP writer ------------------------- */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[i] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(u8) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function dosDateTime(d) {
+  const time = ((d.getHours() & 31) << 11) | ((d.getMinutes() & 63) << 5) | ((Math.floor(d.getSeconds() / 2)) & 31);
+  const date = (((d.getFullYear() - 1980) & 127) << 9) | (((d.getMonth() + 1) & 15) << 5) | (d.getDate() & 31);
+  return { time, date };
+}
+function concatU8(list) {
+  let total = 0;
+  for (const p of list) total += p.length;
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const p of list) { out.set(p, off); off += p.length; }
+  return out;
+}
+class ZipWriter {
+  constructor() { this.parts = []; this.central = []; this.offset = 0; this.count = 0; this.taken = new Set(); }
+  addFile(path, data) {
+    const MAX = 65534;
+    if (this.count >= MAX) throw new Error("ZIP limit of " + MAX + " files reached.");
+    // Defensive: never emit two entries with the same path
+    let safe = String(path).replace(/^\/+/, "") || "file";
+    if (this.taken.has(safe)) {
+      const dot = safe.lastIndexOf(".");
+      const stem = dot > 0 ? safe.slice(0, dot) : safe;
+      const e = dot > 0 ? safe.slice(dot) : "";
+      let i = 2;
+      while (this.taken.has(stem + "_" + i + e)) i++;
+      safe = stem + "_" + i + e;
+    }
+    this.taken.add(safe);
+    const name = enc.encode(safe);
+    const sum = crc32(data);
+    const { time, date } = dosDateTime(new Date());
+
+    const lh = new Uint8Array(30 + name.length);
+    const dv = new DataView(lh.buffer);
+    dv.setUint32(0, 0x04034b50, true);
+    dv.setUint16(4, 20, true);
+    dv.setUint16(6, 0x0800, true);      // UTF-8 names
+    dv.setUint16(8, 0, true);           // method: STORE
+    dv.setUint16(10, time, true);
+    dv.setUint16(12, date, true);
+    dv.setUint32(14, sum, true);
+    dv.setUint32(18, data.length, true);
+    dv.setUint32(22, data.length, true);
+    dv.setUint16(26, name.length, true);
+    dv.setUint16(28, 0, true);
+    lh.set(name, 30);
+    this.parts.push(lh, data);
+
+    const ch = new Uint8Array(46 + name.length);
+    const cv = new DataView(ch.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 0x031e, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, time, true);
+    cv.setUint16(14, date, true);
+    cv.setUint32(16, sum, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, name.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, this.offset, true);
+    ch.set(name, 46);
+    this.central.push(ch);
+
+    this.offset += lh.length + data.length;
+    this.count++;
+  }
+  finish() {
+    const cd = concatU8(this.central);
+    const eo = new Uint8Array(22);
+    const dv = new DataView(eo.buffer);
+    dv.setUint32(0, 0x06054b50, true);
+    dv.setUint16(4, 0, true);
+    dv.setUint16(6, 0, true);
+    dv.setUint16(8, this.count, true);
+    dv.setUint16(10, this.count, true);
+    dv.setUint32(12, cd.length, true);
+    dv.setUint32(16, this.offset, true);
+    dv.setUint16(20, 0, true);
+    return concatU8(this.parts.concat([cd, eo]));
+  }
+}
+
+/* ------------------------- IndexedDB (device database) ------------------------- */
+const DB_NAME = "SiteForgeLocalDB";
+const DB_VERSION = 1;
+let dbHandle = null;
+
+function idb() {
+  return new Promise((resolve, reject) => {
+    if (dbHandle) return resolve(dbHandle);
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains("jobs")) db.createObjectStore("jobs", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("files")) {
+        const s = db.createObjectStore("files", { keyPath: "fid", autoIncrement: true });
+        s.createIndex("jobId", "jobId", { unique: false });
+      }
+    };
+    req.onsuccess = () => { dbHandle = req.result; resolve(dbHandle); };
+    req.onerror = () => reject(req.error || new Error("IndexedDB unavailable"));
+  });
+}
+function tx(store, mode) { return idb().then((db) => db.transaction(store, mode).objectStore(store)); }
+function reqAs(r) { return new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+
+async function dbPutJob(job) { const s = await tx("jobs", "readwrite"); return reqAs(s.put(job)); }
+async function dbGetJobs() { const s = await tx("jobs", "readonly"); const all = await reqAs(s.getAll()); return all.sort((a, b) => b.createdAt - a.createdAt); }
+async function dbGetJob(id) { const s = await tx("jobs", "readonly"); return reqAs(s.get(id)); }
+async function dbDeleteJob(id) {
+  const db = await idb();
+  await new Promise((res, rej) => {
+    const t = db.transaction(["jobs", "files"], "readwrite");
+    t.objectStore("jobs").delete(id);
+    const idx = t.objectStore("files").index("jobId");
+    const c = idx.openKeyCursor(IDBKeyRange.only(id));
+    c.onsuccess = () => {
+      const cur = c.result;
+      if (cur) { t.objectStore("files").delete(cur.primaryKey); cur.continue(); }
+    };
+    t.oncomplete = () => res();
+    t.onerror = () => rej(t.error);
+  });
+}
+async function dbAddFile(jobId, rec) {
+  const s = await tx("files", "readwrite");
+  const fid = await reqAs(s.put(Object.assign({ jobId }, rec)));
+  rec.fid = fid;
+  return rec;
+}
+async function dbGetFiles(jobId) {
+  const s = await tx("files", "readonly");
+  const idx = s.index("jobId");
+  const all = await reqAs(idx.getAll(jobId));
+  return all.sort((a, b) => a.fid - b.fid);
+}
+
+/* ------------------------- options ------------------------- */
+const OPT_DEFS = [
+  { key: "css",   label: "CSS",          sub: "styles + @import" },
+  { key: "js",    label: "JavaScript",   sub: "scripts & modules" },
+  { key: "img",   label: "Images",       sub: "png jpg svg ico" },
+  { key: "font",  label: "Fonts",        sub: "woff2 ttf otf" },
+  { key: "media", label: "Video & Audio",sub: "mp4 webm mp3 glb" }
+];
+const opts = { css: true, js: true, img: true, font: true, media: true };
+
+function renderOpts() {
+  $("optGrid").innerHTML = OPT_DEFS.map((o) =>
+    '<label class="opt ' + (opts[o.key] ? "on" : "") + '">' +
+      '<input type="checkbox" data-k="' + o.key + '"' + (opts[o.key] ? " checked" : "") + '/>' +
+      '<div><b>' + o.label + '</b><i>' + o.sub + '</i></div>' +
+    '</label>'
+  ).join("");
+  $("optGrid").querySelectorAll("input").forEach((el) => {
+    el.onchange = () => { opts[el.dataset.k] = el.checked; renderOpts(); };
+  });
+}
+renderOpts();
+
+/* ------------------------- stages / stats ------------------------- */
+const STAGES = ["Init","Fetch HTML","Parse DOM","CSS","JavaScript","Assets","Rewrite","Build ZIP"];
+let stageIdx = 0;
+function renderStages() {
+  $("stages").innerHTML = STAGES.map((s, i) =>
+    '<div class="stage ' + (i < stageIdx ? "done" : i === stageIdx ? "act" : "") + '">' + s + "</div>"
+  ).join("");
+}
+renderStages();
+
+const stats = { pages:0, css:0, js:0, img:0, font:0, media:0, data:0, bytes:0, files:0, skip:0, fail:0 };
+function renderStats() {
+  $("stats").innerHTML = [
+    ["Pages", stats.pages], ["CSS", stats.css], ["JS", stats.js],
+    ["Images", stats.img], ["Fonts", stats.font], ["Media", stats.media],
+    ["Files", stats.files], ["Total", fmtBytes(stats.bytes)]
+  ].map(([k, v]) => '<div class="field"><span>' + k + '</span><b>' + v + "</b></div>").join("");
+}
+renderStats();
+
+function setStage(i) { stageIdx = i; renderStages(); }
+function setProgress(p, action) {
+  $("bar").style.width = Math.max(2, Math.min(100, p)) + "%";
+  $("pct").textContent = Math.round(p) + "%";
+  if (action) $("action").textContent = action;
+}
+
+/* ------------------------- URL helpers ------------------------- */
+const BAD_EXT = new Set([".css",".js",".mjs",".json",".webmanifest",".png",".jpg",".jpeg",".gif",".webp",".svg",".ico",".avif",".bmp",".woff",".woff2",".ttf",".otf",".eot",".mp4",".webm",".ogv",".mov",".mkv",".m4v",".mp3",".wav",".ogg",".m4a",".aac",".flac",".glb",".gltf",".bin",".obj",".usdz",".pdf",".zip",".wasm",".xml"]);
+const MEDIA_EXT = new Set([".mp4",".webm",".ogv",".mov",".mkv",".m4v",".mp3",".wav",".ogg",".m4a",".aac",".flac",".glb",".gltf",".bin",".obj",".usdz"]);
+
+function normalizeUrl(raw) {
+  let s = (raw || "").trim();
+  if (!s) return { ok: false, error: "Enter a website URL." };
+  if (!/^https?:\/\//i.test(s)) {
+    if (/^[a-z]+:/i.test(s)) return { ok: false, error: "Only http and https links are supported." };
+    s = "https://" + s;
+  }
+  let u;
+  try { u = new URL(s); } catch (_) { return { ok: false, error: 'Invalid URL: "' + raw + '"' }; }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return { ok: false, error: "Only http and https links are supported." };
+  u.hash = "";
+  return { ok: true, url: u.toString(), origin: u.origin, host: u.hostname };
+}
+function resolveUrl(raw, base) {
+  const s = (raw || "").trim();
+  if (!s || s.charAt(0) === "#" || /^(data|blob|javascript|mailto|tel):/i.test(s)) return null;
+  try {
+    const u = new URL(s, base);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    u.hash = "";
+    return u.toString();
+  } catch (_) { return null; }
+}
+function extOf(u) { try { const p = new URL(u).pathname; const i = p.lastIndexOf("."); return i < 0 ? "" : p.slice(i).toLowerCase(); } catch (_) { return ""; } }
+function classify(url, mime, hint) {
+  if (hint === "css" || hint === "js" || hint === "font" || hint === "media") return hint;
+  const e = extOf(url), m = (mime || "").split(";")[0].trim().toLowerCase();
+  if (e === ".css" || m === "text/css") return "css";
+  if (e === ".js" || e === ".mjs" || e === ".cjs" || /javascript/.test(m)) return "js";
+  if (e === ".woff2" || e === ".woff" || e === ".ttf" || e === ".otf" || e === ".eot" || /^font\//.test(m)) return "font";
+  if (e === ".png" || e === ".jpg" || e === ".jpeg" || e === ".gif" || e === ".webp" || e === ".svg" || e === ".ico" || e === ".avif" || e === ".bmp" || /^image\//.test(m)) return "img";
+  if (MEDIA_EXT.has(e) || /^audio\//.test(m) || /^video\//.test(m) || m === "model/gltf-binary") return "media";
+  if (e === ".json" || e === ".webmanifest" || e === ".xml" || e === ".txt" || e === ".map" || e === ".wasm" || e === ".pdf" || /json|xml/.test(m)) return "data";
+  if (e === ".html" || e === ".htm" || m === "text/html") return "html";
+  return hint || "data";
+}
+const MIME_EXT = { "text/html":".html","text/css":".css","application/javascript":".js","text/javascript":".js","application/json":".json","application/manifest+json":".webmanifest","image/svg+xml":".svg","image/png":".png","image/jpeg":".jpg","image/webp":".webp","image/gif":".gif","image/x-icon":".ico","font/woff2":".woff2","font/woff":".woff","audio/mpeg":".mp3","video/mp4":".mp4","video/webm":".webm","model/gltf-binary":".glb","application/pdf":".pdf" };
+function sanitizeSeg(s) { return String(s).replace(/[<>:"|?*\\]/g, "_").replace(/\.\./g, "__").trim() || "file"; }
+function folderFor(cat) { return { html:"pages", css:"css", js:"js", font:"fonts", img:"images", media:"media", data:"data" }[cat] || "data"; }
+
+class Allocator {
+  constructor(origin) { this.origin = origin; this.map = new Map(); this.used = new Set(); }
+  has(u) { return this.map.has(u); }
+  get(u) { return this.map.get(u); }
+  all() { return this.map; }
+  assign(url, cat, mime, isRoot) {
+    if (this.map.has(url)) return this.map.get(url);
+    let p;
+    try { p = new URL(url); } catch (_) { return "data/unknown_" + this.used.size; }
+    const same = p.origin === this.origin;
+    const parts = decodeURIComponent(p.pathname || "/").replace(/^\/+/, "").split("/").filter(Boolean).map(sanitizeSeg);
+    let out;
+    if (cat === "html") {
+      const joined = parts.join("/") || "index.html";
+      out = (isRoot || joined === "index.html") ? "index.html"
+        : (same ? "pages/" + (/\.html?$/.test(joined) ? joined : joined + ".html")
+                : "external/" + sanitizeSeg(p.hostname) + "/" + (/\.html?$/.test(joined) ? joined : joined + ".html"));
+    } else {
+      let name = parts.pop() || "file";
+      if (!/\.[a-z0-9]+$/i.test(name)) name += MIME_EXT[(mime || "").split(";")[0].trim().toLowerCase()] || "";
+      if (p.search) {
+        let h = 0; for (const ch of p.search) h = ((h * 31) + ch.charCodeAt(0)) >>> 0;
+        const hx = h.toString(16).slice(0, 6);
+        const dot = name.lastIndexOf(".");
+        name = dot > 0 ? name.slice(0, dot) + "_" + hx + name.slice(dot) : name + "_" + hx;
+      }
+      if (same) out = parts.length ? parts.join("/") + "/" + name : folderFor(cat) + "/" + name;
+      else out = "external/" + sanitizeSeg(p.hostname) + "/" + (parts.length ? parts.join("/") + "/" : "") + name;
+    }
+    if (this.used.has(out)) {
+      const dot = out.lastIndexOf(".");
+      const stem = dot > 0 ? out.slice(0, dot) : out, e = dot > 0 ? out.slice(dot) : "";
+      let i = 2;
+      while (this.used.has(stem + "_" + i + e)) i++;
+      out = stem + "_" + i + e;
+    }
+    this.used.add(out);
+    this.map.set(url, out);
+    return out;
+  }
+}
+function relPath(from, to) {
+  const f = from.split("/").slice(0, -1), t = to.split("/");
+  let i = 0;
+  while (i < f.length && i < t.length - 1 && f[i] === t[i]) i++;
+  const up = f.length - i;
+  return (up ? new Array(up + 1).join("../") : "") + t.slice(i).join("/");
+}
+
+/* ------------------------- fetch with CORS relays ------------------------- */
+const RELAYS = [
+  (u) => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u),
+  (u) => "https://corsproxy.io/?url=" + encodeURIComponent(u),
+  (u) => "https://api.codetabs.com/v1/proxy/?quest=" + encodeURIComponent(u),
+  (u) => "https://api.cors.lol/?url=" + encodeURIComponent(u),
+  (u) => "https://api.allorigins.win/get?url=" + encodeURIComponent(u)
+];
+let relayStats = { direct: 0, relayed: 0, failed: 0 };
+
+async function grab(url, referer, capBytes, isPage) {
+  const cap = capBytes || 50 * 1024 * 1024;
+  const tries = [];
+  // 1) direct — works for same-origin and CORS-enabled servers
+  tries.push({ label: "direct", url });
+  // 2) relays
+  for (const mk of RELAYS) tries.push({ label: "relay", url: mk(url) });
+
+  let lastErr = "";
+  for (let i = 0; i < tries.length; i++) {
+    const t = tries[i];
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort("timeout"), isPage ? 22000 : 26000);
+      const res = await fetch(t.url, {
+        signal: ctrl.signal,
+        redirect: "follow",
+        headers: { "Accept": "*/*" }
+      });
+      clearTimeout(timer);
+      if (!res.ok) { lastErr = "HTTP " + res.status; continue; }
+
+      const ct = (res.headers.get("content-type") || "application/octet-stream").split(";")[0].trim().toLowerCase();
+      const buf = await res.arrayBuffer();
+      if (buf.byteLength > cap) return { ok:false, url, status:res.status, mime:ct, bytes:buf.byteLength, error:"Too large ("+fmtBytes(buf.byteLength)+") — over the per-file cap", skipped:true };
+
+      let payload = new Uint8Array(buf);
+      // allorigins /get wraps JSON
+      if (i === tries.length - 1 && ct === "application/json") {
+        try {
+          const j = JSON.parse(dec.decode(payload));
+          if (j && typeof j.contents === "string") payload = enc.encode(j.contents);
+        } catch (_) {}
+      }
+      if (t.label === "direct") relayStats.direct++; else relayStats.relayed++;
+      return { ok:true, url, status:res.status, mime:ct, bytes:payload.byteLength, data:payload, via:t.label };
+    } catch (e) {
+      lastErr = (e && e.message) ? e.message : "network error";
+    }
+  }
+  relayStats.failed++;
+  return { ok:false, url, status:null, mime:"", bytes:0, error:"Could not fetch: " + lastErr + " (browser CORS + all relays refused)" };
+}
+
+/* ------------------------- HTML parsing ------------------------- */
+function srcsetUrls(v) { return (v || "").split(",").map((p) => p.trim().split(/\s+/)[0]).filter(Boolean); }
+
+function parsePage(html, pageUrl, origin) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const assets = [], seen = new Set(), pages = [], seenPages = new Set();
+  const add = (raw, hint, tag) => {
+    if (!raw) return;
+    const u = resolveUrl(raw, pageUrl);
+    if (!u || seen.has(u)) return;
+    seen.add(u);
+    assets.push({ url: u, hint: classify(u, null, hint), tag: tag });
+  };
+
+  doc.querySelectorAll("link[href]").forEach((el) => {
+    const rel = (el.getAttribute("rel") || "").toLowerCase();
+    const as = (el.getAttribute("as") || "").toLowerCase();
+    const href = el.getAttribute("href");
+    if (!href) return;
+    if (rel.includes("stylesheet")) add(href, "css", "link stylesheet");
+    else if (rel.includes("modulepreload")) add(href, "js", "modulepreload");
+    else if (rel.includes("manifest")) add(href, "data", "manifest");
+    else if (rel.includes("icon")) add(href, "img", "icon");
+    else if (rel.includes("preload") || rel.includes("prefetch")) {
+      if (as === "style") add(href, "css", "preload style");
+      else if (as === "script") add(href, "js", "preload script");
+      else if (as === "font") add(href, "font", "preload font");
+      else if (as === "image") add(href, "img", "preload image");
+      else if (as === "video" || as === "audio" || as === "fetch") add(href, "media", "preload media");
+      else add(href, "data", "preload");
+    }
+  });
+
+  doc.querySelectorAll("script[src]").forEach((el) => add(el.getAttribute("src"), "js", "script src"));
+
+  doc.querySelectorAll("img").forEach((el) => {
+    add(el.getAttribute("src"), "img", "img src");
+    add(el.getAttribute("data-src"), "img", "img data-src");
+    srcsetUrls(el.getAttribute("srcset")).forEach((s) => add(s, "img", "img srcset"));
+  });
+
+  doc.querySelectorAll("source").forEach((el) => {
+    const t = (el.getAttribute("type") || "").toLowerCase();
+    const hint = /video|audio/.test(t) ? "media" : "img";
+    add(el.getAttribute("src"), hint, "source src");
+    srcsetUrls(el.getAttribute("srcset")).forEach((s) => add(s, hint, "source srcset"));
+  });
+  doc.querySelectorAll("video").forEach((el) => { add(el.getAttribute("src"), "media", "video src"); add(el.getAttribute("poster"), "img", "video poster"); });
+  doc.querySelectorAll("audio").forEach((el) => add(el.getAttribute("src"), "media", "audio src"));
+  doc.querySelectorAll("object[data]").forEach((el) => add(el.getAttribute("data"), "data", "object data"));
+  doc.querySelectorAll("embed[src]").forEach((el) => add(el.getAttribute("src"), "data", "embed src"));
+
+  doc.querySelectorAll('meta[property="og:image"],meta[name="twitter:image"]').forEach((el) => add(el.getAttribute("content"), "img", "og:image"));
+  doc.querySelectorAll('meta[property="og:video"],meta[property="og:video:url"]').forEach((el) => add(el.getAttribute("content"), "media", "og:video"));
+
+  // inline <style> deps
+  doc.querySelectorAll("style").forEach((el) => {
+    const css = el.textContent || "";
+    cssImportRe.lastIndex = 0; cssUrlRe.lastIndex = 0;
+    let m;
+    while ((m = cssImportRe.exec(css))) add(m[1], "css", "inline @import");
+    while ((m = cssUrlRe.exec(css))) { const v = (m[1] || "").trim(); if (v && !v.startsWith("#") && !/^data:/i.test(v)) add(v, "img", "inline url()"); }
+  });
+  doc.querySelectorAll("[style]").forEach((el) => {
+    const s = el.getAttribute("style") || "";
+    if (!s.includes("url(")) return;
+    cssUrlRe.lastIndex = 0;
+    let m;
+    while ((m = cssUrlRe.exec(s))) { const v = (m[1] || "").trim(); if (v && !v.startsWith("#") && !/^data:/i.test(v)) add(v, "img", "style attr"); }
+  });
+
+  // subpages + direct media links
+  doc.querySelectorAll("a[href]").forEach((el) => {
+    const href = el.getAttribute("href");
+    if (!href) return;
+    const u = resolveUrl(href, pageUrl);
+    if (!u) return;
+    const e = extOf(u);
+    if (e && MEDIA_EXT.has(e)) { add(u, "media", "a href media"); return; }
+    if (e && e === ".pdf") { add(u, "data", "a href pdf"); return; }
+    try {
+      const p = new URL(u);
+      if (p.origin !== origin) return;
+      if (e && BAD_EXT.has(e)) return;
+      if (u === pageUrl) return;
+      if (!seenPages.has(u)) { seenPages.add(u); pages.push(u); }
+    } catch (_) {}
+  });
+
+  return {
+    title: (doc.title || pageUrl).trim(),
+    assets, pages,
+    doc
+  };
+}
+
+/* ------------------------- CSS parse + rewrite ------------------------- */
+const cssImportRe = /@import\s+(?:url\(\s*['"]?([^'")]+)['"]?\s*\)|(['"])([^'"]+)\2)/gi;
+const cssUrlRe = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
+
+function cssRefs(css, cssUrl) {
+  const out = [], seen = new Set();
+  const push = (raw, hint) => {
+    const u = resolveUrl(raw, cssUrl);
+    if (!u || seen.has(u)) return;
+    seen.add(u);
+    out.push({ url: u, hint: classify(u, null, hint) });
+  };
+  let m;
+  cssImportRe.lastIndex = 0;
+  while ((m = cssImportRe.exec(css))) push(m[1] || m[3], "css");
+  cssUrlRe.lastIndex = 0;
+  while ((m = cssUrlRe.exec(css))) {
+    const v = (m[2] || "").trim();
+    if (v && !v.startsWith("#") && !/^data:/i.test(v)) push(v, "img");
+  }
+  return out;
+}
+function rewriteCss(css, cssUrl, alloc, zipPath) {
+  let out = css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (full, q, raw) => {
+    const v = (raw || "").trim();
+    if (!v || v.startsWith("#") || /^data:/i.test(v)) return full;
+    const u = resolveUrl(v, cssUrl);
+    if (!u || !alloc.has(u)) return full;
+    return "url(" + (q || '"') + relPath(zipPath, alloc.get(u)) + (q || '"') + ")";
+  });
+  out = out.replace(/@import\s+(['"])([^'"]+)\1/gi, (full, q, raw) => {
+    const u = resolveUrl(raw, cssUrl);
+    if (!u || !alloc.has(u)) return full;
+    return "@import " + q + relPath(zipPath, alloc.get(u)) + q;
+  });
+  return out;
+}
+
+/* ------------------------- JS asset scan ------------------------- */
+function jsRefs(js, jsUrl, origin) {
+  const out = [], seen = new Set();
+  const push = (raw, hint, base) => {
+    const u = resolveUrl(raw, base || jsUrl);
+    if (!u || seen.has(u)) return;
+    try { if (new URL(u).origin !== origin && hint === "lit") return; } catch (_) { return; }
+    seen.add(u);
+    out.push({ url: u, hint: classify(u, null, hint === "lit" ? "data" : hint) });
+  };
+  let m;
+  const imp = /(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"\s]+\.(?:js|mjs|cjs|css)(?:\?[^'"\s]*)?)['"]/g;
+  while ((m = imp.exec(js))) push(m[1], m[1].includes(".css") ? "css" : "js");
+  const bund = /['"`]((?:assets|static|chunks|_next\/static)\/[A-Za-z0-9_./-]+\.(?:js|mjs|css|woff2?|ttf|otf|svg|png|jpe?g|webp|gif|ico|json|wasm|mp3|mp4|webm|glb|gltf)(?:\?[^'"`\s]*)?)['"`]/g;
+  while ((m = bund.exec(js))) push("/" + m[1], "js", origin);
+  const root = /['"`](\/(?:assets|fonts|models|images|img|media|audio|video|videos|static)\/[A-Za-z0-9_./-]+\.(?:js|mjs|css|woff2?|ttf|otf|eot|svg|png|jpe?g|webp|gif|ico|avif|json|webmanifest|mp3|mp4|webm|ogg|ogv|mov|m4v|wav|m4a|aac|flac|glb|gltf|bin|obj|wasm|pdf)(?:\?[^'"`\s]*)?)['"`]/gi;
+  while ((m = root.exec(js))) push(m[1], "lit", origin);
+  return out;
+}
+
+/* ------------------------- HTML rewrite ------------------------- */
+function rewriteHtml(doc, pageUrl, alloc, zipPath) {
+  const fix = (el, attr) => {
+    const raw = el.getAttribute(attr);
+    if (!raw) return;
+    const u = resolveUrl(raw, pageUrl);
+    if (!u || !alloc.has(u)) return;
+    el.setAttribute(attr, relPath(zipPath, alloc.get(u)));
+  };
+  doc.querySelectorAll("link[href]").forEach((e) => fix(e, "href"));
+  doc.querySelectorAll("script[src]").forEach((e) => fix(e, "src"));
+  doc.querySelectorAll("img").forEach((e) => { fix(e, "src"); fix(e, "data-src"); });
+  doc.querySelectorAll("source[src],video[src],audio[src],track[src]").forEach((e) => fix(e, "src"));
+  doc.querySelectorAll("video[poster]").forEach((e) => fix(e, "poster"));
+  doc.querySelectorAll("object[data]").forEach((e) => fix(e, "data"));
+  doc.querySelectorAll("embed[src]").forEach((e) => fix(e, "src"));
+  doc.querySelectorAll("a[href]").forEach((e) => fix(e, "href"));
+  doc.querySelectorAll("img[srcset],source[srcset]").forEach((e) => {
+    const s = e.getAttribute("srcset");
+    if (!s) return;
+    e.setAttribute("srcset", s.split(",").map((part) => {
+      const bits = part.trim().split(/\s+/);
+      const u = resolveUrl(bits[0], pageUrl);
+      if (u && alloc.has(u)) bits[0] = relPath(zipPath, alloc.get(u));
+      return bits.join(" ");
+    }).join(", "));
+  });
+  doc.querySelectorAll("style").forEach((e) => {
+    const css = e.textContent;
+    if (css) e.textContent = rewriteCss(css, pageUrl, alloc, zipPath);
+  });
+  doc.querySelectorAll("[style]").forEach((e) => {
+    const s = e.getAttribute("style");
+    if (s && s.includes("url(")) e.setAttribute("style", rewriteCss(s, pageUrl, alloc, zipPath));
+  });
+  return "<!doctype html>\n" + doc.documentElement.outerHTML;
+}
+
+/* ------------------------- file records ------------------------- */
+let FILES = [];   // in-memory during a run
+let ACTIVE_JOB = null;
+
+function textLike(cat, mime, ext) {
+  if (cat === "html" || cat === "css" || cat === "js") return true;
+  if (cat === "data" && ext !== ".wasm" && ext !== ".pdf") return true;
+  if (ext === ".svg" || /svg/.test(mime)) return true;
+  return /^text\//.test(mime) || /json|javascript|xml/.test(mime);
+}
+
+async function recordFile(url, zipPath, cat, mime, bytes, status, errMsg, payload, isText) {
+  const rec = {
+    jobId: ACTIVE_JOB.id, url, zipPath, category: cat, mime,
+    bytes: bytes || 0, status, error: errMsg || null,
+    isText: !!isText, createdAt: Date.now()
+  };
+  if (payload) {
+    if (isText) {
+      rec.text = typeof payload === "string" ? payload : dec.decode(payload);
+      const over = rec.text.length > 400000;
+      rec.preview = over ? rec.text.slice(0, 400000) + "\n/* …truncated preview; full file is in the ZIP… */" : rec.text;
+      rec.truncated = over;
+    } else {
+      rec.preview = null;
+    }
+    rec.blob = payload instanceof Uint8Array ? payload : enc.encode(rec.text);
+  }
+  FILES.push(rec);
+  stats.files++;
+  try { await dbAddFile(ACTIVE_JOB.id, rec); } catch (_) {}
+  renderStats();
+}
+
+/* ------------------------- main extraction ------------------------- */
+let RUNNING = false, ABORT = false;
+
+function shouldGrab(cat) {
+  if (cat === "css") return opts.css;
+  if (cat === "js") return opts.js;
+  if (cat === "img") return opts.img;
+  if (cat === "font") return opts.font;
+  if (cat === "media") return opts.media;
+  return true;
+}
+
+async function runExtraction() {
+  if (RUNNING) return;
+  $("msg").innerHTML = "";
+  const isPaste = !$("pasteBox").classList.contains("hide");
+  let base, entryHtml, entryUrl;
+
+  if (isPaste) {
+    entryHtml = $("html").value || "";
+    if (entryHtml.trim().length < 12) return toast("Paste the page HTML first.", "err");
+    const n = normalizeUrl($("baseUrl").value);
+    if (!n.ok) return toast(n.error, "err");
+    base = n; entryUrl = n.url;
+    log("step", "Using pasted HTML source (" + fmtBytes(entryHtml.length) + ")");
+  } else {
+    const n = normalizeUrl($("url").value);
+    if (!n.ok) return toast(n.error, "err");
+    base = n; entryUrl = n.url;
+  }
+
+  RUNNING = true; ABORT = false;
+  $("go").disabled = true; $("stop").classList.remove("hide");
+  $("progBox").classList.remove("hide"); $("resultBox").classList.add("hide");
+  FILES = [];
+  Object.keys(stats).forEach((k) => { stats[k] = 0; });
+  renderStats(); setStage(0); setProgress(2, "Starting…");
+
+  const jobId = "j" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  ACTIVE_JOB = {
+    id: jobId,
+    url: base.url,
+    host: base.host,
+    origin: base.origin,
+    mode: isPaste ? "paste" : "url",
+    opts: Object.assign({}, opts),
+    maxPages: parseInt($("maxPages").value, 10) || 25,
+    status: "running",
+    createdAt: Date.now()
+  };
+  const maxPages = ACTIVE_JOB.maxPages;
+  const capFile = (parseInt($("maxFile").value, 10) || 50) * 1048576;
+  const capTotal = (parseInt($("maxTotal").value, 10) || 300) * 1048576;
+
+  log("step", "Engine started → " + base.url, "Max pages " + maxPages + " · CSS " + opts.css + " · JS " + opts.js + " · Images " + opts.img + " · Fonts " + opts.font + " · Media " + opts.media);
+
+  const alloc = new Allocator(base.origin);
+  const textStore = new Map();   // zipPath -> {url, content, cat}
+  const seen = new Set();
+  const pagesDone = new Set();
+  const queue = [];
+  let queuedPages = 0;
+
+  const enqueue = (url, hint, ref, tag, isPage, depth) => {
+    if (seen.has(url)) return;
+    seen.add(url);
+    queue.push({ url, hint, ref, tag, isPage: !!isPage, depth: depth || 0 });
+    if (isPage) queuedPages++;
+  };
+
+  const handlePage = async (html, pageUrl, zipPath, isRoot, depth) => {
+    pagesDone.add(pageUrl);
+    textStore.set(zipPath, { url: pageUrl, content: html, cat: "html" });
+    stats.pages++; stats.bytes += enc.encode(html).length;
+    await recordFile(pageUrl, zipPath, "html", "text/html", enc.encode(html).length, "downloaded", null, html, true);
+    if (isRoot) {
+      const p = "_extraction-report/original-index.html";
+      await recordFile(pageUrl, p, "data", "text/html", enc.encode(html).length, "generated", null, html, true);
+    }
+    setStage(1);
+    const parsed = parsePage(html, pageUrl, base.origin);
+    log("info", 'Parsed "' + parsed.title + '" → ' + zipPath,
+      parsed.assets.length + " assets · " + parsed.pages.length + " internal links (page " + pagesDone.size + "/" + maxPages + ")");
+    setStage(2);
+    for (const a of parsed.assets) enqueue(a.url, a.hint, pageUrl, a.tag);
+    if (depth < 3 && pagesDone.size + queuedPages < maxPages) {
+      for (const l of parsed.pages) {
+        if (pagesDone.size + queuedPages >= maxPages) break;
+        enqueue(l, "html", pageUrl, "subpage", true, depth + 1);
+      }
+    }
+    setProgress(12 + Math.min(28, pagesDone.size * 2), "Parsed " + pagesDone.size + " page(s)…");
+  };
+
+  try {
+    /* ---- 1. entry page ---- */
+    setStage(0);
+    if (isPaste) {
+      entryHtml = $("html").value;
+      alloc.assign(base.url, "html", "text/html", true);
+      seen.add(base.url);
+      await handlePage(entryHtml, base.url, "index.html", true, 0);
+    } else {
+      setProgress(5, "Fetching " + base.host + " …");
+      log("step", "Fetching entry page " + base.url);
+      const r = await grab(base.url, null, capFile, true);
+      if (!r.ok) throw new Error(r.error);
+      log("ok", "Got entry page via " + r.via + " (" + fmtBytes(r.bytes) + ")", "Content-Type: " + r.mime);
+      const finalUrl = base.url;
+      alloc.assign(finalUrl, "html", r.mime, true);
+      seen.add(finalUrl);
+      await handlePage(dec.decode(r.data), finalUrl, "index.html", true, 0);
+    }
+
+    /* ---- 2. drain the queue ---- */
+    setStage(3);
+    const catOrder = { css:1, js:2, html:3, font:4, img:5, media:6, data:7 };
+    let done = 0;
+    const CONC = 5;
+
+    while (queue.length) {
+      if (ABORT) throw new Error("Cancelled by user");
+      if (stats.bytes >= capTotal) {
+        log("warn", "Total size cap reached (" + fmtBytes(capTotal) + ") — stopping further downloads.");
+        break;
+      }
+      queue.sort((a, b) => (catOrder[a.hint] || 9) - (catOrder[b.hint] || 9));
+      const batch = queue.splice(0, CONC);
+      await Promise.all(batch.map(async (item) => {
+        if (ABORT) return;
+        done++;
+        setStage(item.hint === "css" ? 3 : item.hint === "js" ? 4 : 5);
+        const short = item.url.replace(base.origin, "") || item.url;
+        setProgress(14 + Math.min(66, (done / (done + queue.length)) * 66), "Fetching [" + item.hint.toUpperCase() + "] " + short.slice(0, 58));
+
+        if (!shouldGrab(item.hint)) {
+          stats.skip++;
+          await recordFile(item.url, alloc.assign(item.url, item.hint), item.hint, "application/octet-stream", 0, "skipped", "Disabled in options", null, false);
+          return;
+        }
+
+        const r = await grab(item.url, item.ref, capFile, item.isPage);
+        if (!r.ok) {
+          if (r.skipped) { stats.skip++; log("warn", short + " — " + r.error); }
+          else { stats.fail++; log("warn", "Failed " + short, r.error); }
+          await recordFile(item.url, alloc.assign(item.url, item.hint, r.mime), item.hint, r.mime || "application/octet-stream", r.bytes || 0, r.skipped ? "skipped" : "failed", r.error, null, false);
+          return;
+        }
+
+        const cat = classify(item.url, r.mime, item.hint);
+        if (!shouldGrab(cat)) {
+          stats.skip++;
+          await recordFile(item.url, alloc.assign(item.url, cat, r.mime), cat, r.mime, r.bytes, "skipped", "Disabled in options", null, false);
+          return;
+        }
+
+        if (item.isPage && (cat === "html" || /html/.test(r.mime))) {
+          if (pagesDone.size >= maxPages) { stats.skip++; return; }
+          const zp = alloc.assign(item.url, "html", r.mime, false);
+          log("ok", "Crawled page " + pagesDone.size + "/" + maxPages + " → " + zp);
+          await handlePage(dec.decode(r.data), item.url, zp, false, item.depth);
+          return;
+        }
+
+        const zp = alloc.assign(item.url, cat, r.mime);
+        const ext = extOf(item.url);
+        const isTxt = textLike(cat, r.mime, ext);
+        stats.bytes += r.bytes;
+
+        if (isTxt) {
+          const txt = dec.decode(r.data);
+          textStore.set(zp, { url: item.url, content: txt, cat: cat });
+          await recordFile(item.url, zp, cat, r.mime, r.bytes, "downloaded", null, txt, true);
+          log("ok", "[" + cat.toUpperCase() + "] " + zp + " — " + fmtBytes(r.bytes), "via " + r.via);
+          if (cat === "css") {
+            for (const d of cssRefs(txt, item.url)) enqueue(d.url, d.hint, item.url, zp + " @import/url()");
+          } else if (cat === "js") {
+            for (const d of jsRefs(txt, item.url, base.origin)) enqueue(d.url, d.hint, item.url, zp + " js ref");
+          }
+        } else {
+          await recordFile(item.url, zp, cat, r.mime, r.bytes, "downloaded", null, r.data, false);
+          log("ok", "[" + cat.toUpperCase() + "] " + zp + " — " + fmtBytes(r.bytes), "via " + r.via);
+        }
+      }));
+    }
+
+    if (ABORT) throw new Error("Cancelled by user");
+    setStage(5);
+
+    /* ---- 3. rewrite paths ---- */
+    setStage(6);
+    setProgress(86, "Rewriting links for offline use…");
+    let rewrote = 0;
+    const manifestFiles = [];
+    for (const rec of FILES) {
+      manifestFiles.push({
+        zipPath: rec.zipPath, url: rec.url, category: rec.category, mime: rec.mime,
+        bytes: rec.bytes, status: rec.status, error: rec.error, via: rec.via || null
+      });
+    }
+    for (const [zp, meta] of textStore.entries()) {
+      if (ABORT) throw new Error("Cancelled by user");
+      if (meta.cat === "css") {
+        const out = rewriteCss(meta.content, meta.url, alloc.all(), zp);
+        if (out !== meta.content) {
+          textStore.set(zp, { url: meta.url, content: out, cat: "css" });
+          const rec = FILES.find((f) => f.zipPath === zp);
+          if (rec) { rec.text = out; rec.preview = out.length > 400000 ? out.slice(0, 400000) : out; rec.blob = enc.encode(out); }
+          rewrote++;
+        }
+      } else if (meta.cat === "html") {
+        const doc = new DOMParser().parseFromString(meta.content, "text/html");
+        const out = rewriteHtml(doc, meta.url, alloc, zp);
+        textStore.set(zp, { url: meta.url, content: out, cat: "html" });
+        const rec = FILES.find((f) => f.zipPath === zp);
+        if (rec) { rec.text = out; rec.preview = out.length > 400000 ? out.slice(0, 400000) : out; rec.blob = enc.encode(out); }
+        rewrote++;
+      }
+    }
+    log("ok", "Rewrote links in " + rewrote + " HTML/CSS file(s)");
+
+    /* ---- 4. reports ---- */
+    const readme = [
+      "SiteForge Local — extracted website archive",
+      "=============================================",
+      "Source:  " + base.url,
+      "Built:   " + new Date().toISOString(),
+      "Mode:    " + (isPaste ? "pasted HTML" : "live URL") + " · fetched " + (relayStats.direct) + " direct / " + (relayStats.relayed) + " via CORS relay",
+      "",
+      "Contents:",
+      "  HTML pages:        " + stats.pages,
+      "  CSS stylesheets:   " + stats.css,
+      "  JavaScript files:  " + stats.js,
+      "  Images & icons:    " + stats.img,
+      "  Fonts:             " + stats.font,
+      "  Video/Audio/3D:    " + stats.media,
+      "  Data & documents:  " + stats.data,
+      "  Skipped:           " + stats.skip,
+      "  Failed:            " + stats.fail,
+      "  Uncompressed size: " + fmtBytes(stats.bytes),
+      "",
+      "How to view offline:",
+      "  1. Unzip this archive into a folder.",
+      "  2. Start a tiny web server inside it:",
+      "       npx serve .        (Node)",
+      "       python3 -m http.server 8080",
+      "  3. Open the printed localhost address in your browser.",
+      "",
+      "Full inventory: _extraction-report/manifest.json"
+    ].join("\n");
+    const manifest = JSON.stringify({
+      app: "SiteForge Local", builtAt: new Date().toISOString(),
+      source: base.url, mode: isPaste ? "paste" : "url", options: opts,
+      stats: stats, files: manifestFiles
+    }, null, 2);
+
+    await recordFile(base.url, "_extraction-report/README.txt", "data", "text/plain", enc.encode(readme).length, "generated", null, readme, true);
+    await recordFile(base.url, "_extraction-report/manifest.json", "data", "application/json", enc.encode(manifest).length, "generated", null, manifest, true);
+
+    /* ---- 5. build zip ---- */
+    setStage(7);
+    setProgress(90, "Building ZIP archive…");
+    const zip = new ZipWriter();
+    for (const [zp, meta] of textStore.entries()) zip.addFile(zp, enc.encode(meta.content));
+    for (const rec of FILES) {
+      if (textStore.has(rec.zipPath)) continue;
+      if (!rec.blob) continue;
+      zip.addFile(rec.zipPath, rec.blob);
+      if (rec.category === "css") stats.css++;
+      else if (rec.category === "js") stats.js++;
+      else if (rec.category === "img") stats.img++;
+      else if (rec.category === "font") stats.font++;
+      else if (rec.category === "media") stats.media++;
+      else if (rec.category === "html") {}
+      else stats.data++;
+    }
+    renderStats();
+    const zipBytes = zip.finish();
+
+    const name = base.host.replace(/[^a-z0-9.-]/gi, "_") + "-source-code.zip";
+    ACTIVE_JOB.status = "done";
+    ACTIVE_JOB.finishedAt = Date.now();
+    ACTIVE_JOB.zipName = name;
+    ACTIVE_JOB.zipBytes = zipBytes.length;
+    ACTIVE_JOB.stats = Object.assign({}, stats);
+    ACTIVE_JOB.zip = zipBytes;
+    try { await dbPutJob(ACTIVE_JOB); } catch (e) { log("warn", "Could not cache ZIP in IndexedDB", String(e && e.message)); }
+
+    setProgress(100, "Done");
+    $("resultBox").classList.remove("hide");
+    $("resTitle").textContent = name + "  (" + fmtBytes(zipBytes.length) + ")";
+    $("resDetail").textContent =
+      stats.pages + " pages · " + stats.css + " CSS · " + stats.js + " JS · " + stats.img + " images · " +
+      stats.font + " fonts · " + stats.media + " media · " + stats.files + " files total. Tap SAVE ZIP to store it on your device.";
+    log("ok", "ZIP ready: " + name + " (" + fmtBytes(zipBytes.length) + ", " + zip.count + " entries)");
+    toast("ZIP built — tap “SAVE ZIP TO MY DEVICE” to save it.", "ok");
+    showSticky(name, jobId);
+    renderLibrary();
+  } catch (err) {
+    const m = (err && err.message) ? err.message : "Unknown failure";
+    log("err", "Extraction stopped", m);
+    toast("Extraction failed: " + m, "err");
+    if (ACTIVE_JOB) {
+      ACTIVE_JOB.status = "failed";
+      ACTIVE_JOB.error = m;
+      ACTIVE_JOB.stats = Object.assign({}, stats);
+      try { await dbPutJob(ACTIVE_JOB); } catch (_) {}
+    }
+  } finally {
+    RUNNING = false;
+    $("go").disabled = false;
+    $("stop").classList.add("hide");
+  }
+}
+
+$("go").onclick = () => runExtraction();
+$("stop").onclick = () => { ABORT = true; log("warn", "Stop requested — finishing current batch…"); };
+
+/* ------------------------- save ZIP ------------------------- */
+function canPickSave() { return typeof window.showSaveFilePicker === "function"; }
+
+async function saveBlobSmart(blob, suggestedName) {
+  // 1) Real "Save As" dialog (Chromium on desktop & Android) — writes straight to disk
+  if (canPickSave()) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: suggestedName,
+        types: [{ description: "ZIP archive", accept: { "application/zip": [".zip"] } }]
+      });
+      const w = await handle.createWritable();
+      await w.write(blob);
+      await w.close();
+      return { ok: true, how: "save-dialog" };
+    } catch (e) {
+      if (e && e.name === "AbortError") return { ok: false, how: "cancelled" };
+      // fall through to anchor
+    }
+  }
+  // 2) Standard download manager
+  try {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = suggestedName; a.rel = "noopener";
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 40000);
+    return { ok: true, how: "download-manager" };
+  } catch (_) {
+    return { ok: false, how: "blocked" };
+  }
+}
+
+async function saveJobZip(jobId) {
+  const job = await dbGetJob(jobId);
+  if (!job || !job.zip) return toast("That archive is no longer cached. Re-run the extraction.", "err");
+  log("step", "Saving " + job.zipName + " (" + fmtBytes(job.zipBytes) + ")…");
+  const res = await saveBlobSmart(new Blob([job.zip], { type: "application/zip" }), job.zipName || "siteforge.zip");
+  if (res.ok) {
+    toast("Saved to your device via " + (res.how === "save-dialog" ? "the Save dialog" : "your browser's download manager") + ".", "ok");
+    log("ok", "Saved " + job.zipName + " (" + res.how + ")");
+  } else if (res.how === "cancelled") {
+    toast("Save cancelled.", "info");
+  } else {
+    toast("Saving was blocked. Open this app in its own browser tab (not inside a frame) and try again.", "err");
+    log("err", "Save blocked by the embedding context");
+  }
+}
+$("saveZip").onclick = () => ACTIVE_JOB && saveJobZip(ACTIVE_JOB.id);
+$("openFiles").onclick = () => switchTab("files");
+$("libSave").onclick = () => LIB_SELECTED && saveJobZip(LIB_SELECTED);
+
+/* sticky quick-save bar */
+function showSticky(name, jobId) {
+  $("stickyBar").style.display = "block";
+  $("stickyName").textContent = "✔ " + name;
+  $("stickySave").onclick = () => saveJobZip(jobId);
+}
+
+/* ------------------------- library ------------------------- */
+let LIB_SELECTED = null;
+async function renderLibrary() {
+  const jobs = await dbGetJobs().catch(() => []);
+  if (!jobs.length) {
+    $("libList").innerHTML = '<p class="muted">Nothing saved yet. Run an extraction and it will be stored here automatically.</p>';
+    $("libDetail").classList.add("hide");
+    return;
+  }
+  $("libList").innerHTML = '<table><thead><tr><th>Source</th><th>Files</th><th>ZIP</th><th>When</th></tr></thead><tbody>' +
+    jobs.map((j) =>
+      '<tr class="click" data-id="' + j.id + '"><td>' + esc(j.host || j.url) +
+      '<div class="muted">' + esc(j.status) + (j.error ? " · " + esc(j.error) : "") + "</div></td>" +
+      "<td>" + ((j.stats && j.stats.files) || 0) + "</td>" +
+      "<td>" + (j.zip ? fmtBytes(j.zipBytes) : "—") + "</td>" +
+      "<td>" + new Date(j.createdAt).toLocaleString() + "</td></tr>"
+    ).join("") + "</tbody></table>";
+  $("libList").querySelectorAll("tr.click").forEach((tr) => {
+    tr.onclick = () => {
+      $("libList").querySelectorAll("tr").forEach((x) => x.classList.remove("sel"));
+      tr.classList.add("sel");
+      LIB_SELECTED = tr.dataset.id;
+      const j = jobs.find((x) => x.id === LIB_SELECTED);
+      if (!j) return;
+      $("libDetail").classList.remove("hide");
+      $("libName").textContent = j.host || j.url;
+      $("libMeta").textContent =
+        (j.zip ? "ZIP cached on this device (" + fmtBytes(j.zipBytes) + ") — you can re-save it anytime without re-downloading." :
+         "Files are cached but the ZIP is not (page was reloaded). Re-run to rebuild it.");
+    };
+  });
+}
+$("refreshLib").onclick = () => renderLibrary();
+$("libDelete").onclick = async () => {
+  if (!LIB_SELECTED) return;
+  await dbDeleteJob(LIB_SELECTED);
+  LIB_SELECTED = null;
+  $("libDetail").classList.add("hide");
+  renderLibrary();
+  toast("Deleted from this device.", "ok");
+};
+
+/* ------------------------- files tab ------------------------- */
+function renderFiles() {
+  const q = ($("filter").value || "").toLowerCase();
+  const rows = FILES.filter((f) => !q || f.zipPath.toLowerCase().includes(q) || f.url.toLowerCase().includes(q));
+  $("filesTitle").textContent = "Extracted files (" + rows.length + "/" + FILES.length + ")";
+  $("filesBody").innerHTML = rows.length ? rows.map((f) =>
+    '<tr class="click" data-fid="' + f.fid + '"><td>' + esc(f.zipPath) +
+    '<div class="muted">' + esc(f.url.length > 70 ? f.url.slice(0, 70) + "…" : f.url) + "</div></td>" +
+    "<td>" + esc(f.category) + "</td><td>" + fmtBytes(f.bytes) + "</td><td>" +
+    '<span class="badge ' + (f.status === "downloaded" ? "b-dl" : f.status === "generated" ? "b-gen" : f.status === "skipped" ? "b-sk" : "b-fa") + '">' +
+    f.status + "</span>" + (f.error ? '<div class="muted">' + esc(f.error) + "</div>" : "") + "</td></tr>"
+  ).join("") : '<tr><td colspan="4" class="muted">No files yet — run an extraction first.</td></tr>';
+  $("filesBody").querySelectorAll("tr.click").forEach((tr) => {
+    tr.onclick = () => {
+      $("filesBody").querySelectorAll("tr").forEach((x) => x.classList.remove("sel"));
+      tr.classList.add("sel");
+      const f = FILES.find((x) => String(x.fid) === tr.dataset.fid);
+      if (!f) return;
+      $("preview").classList.remove("hide");
+      $("pvName").textContent = f.zipPath;
+      $("pvBody").textContent = f.preview || ("Binary file — " + f.mime + " · " + fmtBytes(f.bytes) + " (included in the ZIP)");
+    };
+  });
+}
+$("filter").oninput = renderFiles;
+$("pvCopy").onclick = () => copyText($("pvBody").textContent || "");
+
+/* ------------------------- save this app ------------------------- */
+async function selfSource() {
+  try {
+    const res = await fetch(location.href, { cache: "no-store" });
+    if (res.ok) {
+      const t = await res.text();
+      if (t.length > 2000 && /<html/i.test(t)) return t;
+    }
+  } catch (_) {}
+  return null;
+}
+$("saveAppBtn").onclick = async () => {
+  const src = await selfSource();
+  if (!src) {
+    toast("Could not read its own source here. Use Ctrl/Cmd+S or the ⋮ menu → “Save/Download page”.", "warn");
+    $("copyBox").classList.remove("hide");
+    return;
+  }
+  const blob = new Blob([src], { type: "text/html;charset=utf-8" });
+  const res = await saveBlobSmart(blob, "siteforge-local.html");
+  if (res.ok) toast("App saved (" + res.how + "). Open that .html file anytime — it works offline.", "ok");
+  else if (res.how === "cancelled") toast("Save cancelled.", "info");
+  else { $("copyBox").classList.remove("hide"); toast("Blocked here. Use Copy source code, or Ctrl/Cmd+S.", "warn"); }
+};
+async function loadSourceIntoBox() {
+  const src = await selfSource();
+  if (src) $("appSource").value = src;
+  else $("appSource").value = "Open this app in its own tab (not inside a frame) to enable source copying, or use Ctrl/Cmd+S.";
+}
+$("copyAppBtn").onclick = async () => {
+  const src = await selfSource();
+  if (!src) { $("copyBox").classList.remove("hide"); return loadSourceIntoBox(); }
+  await copyText(src);
+};
+$("copyAppBtn2").onclick = async () => { await copyText($("appSource").value); };
+
+/* ------------------------- tabs & mode ------------------------- */
+const TABS = { extract: $("paneExtract"), library: $("paneLibrary"), files: $("paneFiles"), save: $("paneSave") };
+const TAB_BTNS = { extract: $("tabExtract"), library: $("tabLibrary"), files: $("tabFiles"), save: $("tabSave") };
+function switchTab(name) {
+  Object.keys(TABS).forEach((k) => TABS[k].classList.toggle("hide", k !== name));
+  Object.keys(TAB_BTNS).forEach((k) => TAB_BTNS[k].classList.toggle("on", k === name));
+  if (name === "library") renderLibrary();
+  if (name === "files") renderFiles();
+  if (name === "save") loadSourceIntoBox();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+$("tabExtract").onclick = () => switchTab("extract");
+$("tabLibrary").onclick = () => switchTab("library");
+$("tabFiles").onclick = () => switchTab("files");
+$("tabSave").onclick = () => switchTab("save");
+
+$("modeUrl").onclick = () => { $("urlBox").classList.remove("hide"); $("pasteBox").classList.add("hide"); $("modeUrl").classList.add("on"); $("modePaste").classList.remove("on"); };
+$("modePaste").onclick = () => { $("urlBox").classList.add("hide"); $("pasteBox").classList.remove("hide"); $("modePaste").classList.add("on"); $("modeUrl").classList.remove("on"); };
+
+/* ------------------------- boot ------------------------- */
+(async function boot() {
+  log("info", "SiteForge Local ready — running from " + (location.protocol === "file:" ? "a local file (offline mode)" : location.host || "browser"));
+  const dbOk = await idb().then(() => true).catch(() => false);
+  if (dbOk) log("ok", "Device database connected: IndexedDB “" + DB_NAME + "”");
+  else log("warn", "IndexedDB unavailable — extraction still works, but nothing will be remembered between reloads.");
+
+  const fileMode = location.protocol === "file:";
+  $("modePill").textContent = fileMode ? "OFFLINE · DEVICE ONLY" : "BROWSER APP · DEVICE DB";
+  $("modePill").className = "pill " + (fileMode ? "local" : "server");
+
+  await renderLibrary();
+  if (!canPickSave()) {
+    log("info", "This browser has no “Save As” picker API — files will be handed to your normal download manager instead.");
+  }
+})();
+</script>
+</body>
+</html>
